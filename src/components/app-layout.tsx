@@ -1,6 +1,7 @@
 
 'use client';
 import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import {
   SidebarProvider,
   Sidebar,
@@ -24,6 +25,7 @@ import {
   PanelLeft,
   LogOut,
   LogIn,
+  Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { DevConnectLogo } from './icons';
@@ -70,6 +72,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
+  useEffect(() => {
+    if (isFirebaseEnabled && !isLoading && !user && !isAuthPage) {
+      router.push('/login');
+    }
+  }, [isFirebaseEnabled, isLoading, user, isAuthPage, router]);
+
   if (isAuthPage) {
      return (
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
@@ -80,6 +88,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
             {children}
         </main>
+    );
+  }
+
+  // Show a full-page loader while auth state is loading or before redirecting.
+  if (isFirebaseEnabled && (isLoading || !user)) {
+    return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+            <Loader2 className="size-12 animate-spin text-primary" />
+        </div>
     );
   }
 

@@ -1,7 +1,6 @@
 
 'use client';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { doc, getDoc } from 'firebase/firestore';
 
@@ -27,15 +26,8 @@ type UserProfile = {
 
 export default function ProfilePage() {
   const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
-  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    if (!isAuthLoading && !user && isFirebaseEnabled) {
-      router.push('/login');
-    }
-  }, [user, isAuthLoading, router, isFirebaseEnabled]);
 
   useEffect(() => {
     async function fetchProfile() {

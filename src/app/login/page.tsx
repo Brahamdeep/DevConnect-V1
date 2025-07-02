@@ -1,7 +1,7 @@
 
 // src/app/login/page.tsx
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { signInWithPopup, type AuthProvider as FirebaseAuthProvider } from 'firebase/auth';
@@ -18,6 +18,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { DevConnectLogo } from '@/components/icons';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -35,6 +36,13 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState<null | 'google' | 'github'>(null);
   const router = useRouter();
   const { toast } = useToast();
+  const { user, isLoading: isAuthLoading } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      router.push('/');
+    }
+  }, [user, router]);
 
   const handleSocialLogin = async (provider: FirebaseAuthProvider | null, providerName: 'google' | 'github') => {
     if (!isFirebaseEnabled || !auth || !db || !provider) {
@@ -76,6 +84,14 @@ export default function LoginPage() {
       setIsLoading(null);
     }
   };
+  
+  if (isAuthLoading || user) {
+    return (
+        <div className="flex items-center justify-center min-h-screen">
+            <Loader2 className="size-12 animate-spin text-primary" />
+        </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-center min-h-full">
