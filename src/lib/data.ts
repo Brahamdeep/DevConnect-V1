@@ -1,3 +1,12 @@
+export type Project = {
+  id: string;
+  title: string;
+  description: string;
+  skills: string[];
+  author: string;
+  avatar: string;
+};
+
 export const events = [
   {
     id: 'evt_1',
@@ -33,7 +42,7 @@ export const events = [
   },
 ];
 
-export const projects = [
+export const projects: Project[] = [
   {
     id: 'proj_1',
     title: 'Campus Eats - Food Discovery App',
