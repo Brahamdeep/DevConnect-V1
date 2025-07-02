@@ -4,7 +4,7 @@ import { AppLayout } from '@/components/app-layout';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'DevHub',
+  title: 'DevConnect',
   description: 'A Campus Developer Hub Web App',
 };
 

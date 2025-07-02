@@ -1,4 +1,4 @@
-# **App Name**: DevHub
+# **App Name**: DevConnect
 
 ## Core Features:
 

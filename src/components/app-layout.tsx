@@ -23,7 +23,7 @@ import {
   PanelLeft,
 } from 'lucide-react';
 import Link from 'next/link';
-import { DevHubLogo } from './icons';
+import { DevConnectLogo } from './icons';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Button } from './ui/button';
 import {
@@ -51,9 +51,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <Sidebar>
         <SidebarHeader className='p-4'>
           <div className="flex items-center gap-2">
-            <DevHubLogo className="size-8 text-primary" />
+            <DevConnectLogo className="size-8 text-primary" />
             <h2 className="text-xl font-bold font-headline group-data-[collapsible=icon]:hidden">
-              DevHub
+              DevConnect
             </h2>
           </div>
         </SidebarHeader>

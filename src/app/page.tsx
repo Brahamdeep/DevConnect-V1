@@ -47,7 +47,7 @@ export default function Home() {
     <div className="flex flex-col items-center justify-center min-h-full p-4 md:p-8">
       <div className="text-center max-w-4xl mx-auto">
         <h1 className="text-4xl md:text-6xl font-bold font-headline text-primary tracking-tighter">
-          Welcome to DevHub
+          Welcome to DevConnect
         </h1>
         <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
           Your central platform to connect with tech-interested students,

@@ -7,7 +7,7 @@ import { askGemini, type AskGeminiOutput } from '@/ai/flows/ask-gemini';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { DevHubLogo } from '@/components/icons';
+import { DevConnectLogo } from '@/components/icons';
 
 export default function AskPage() {
   const [query, setQuery] = useState('');
@@ -74,7 +74,7 @@ export default function AskPage() {
         <Card className="mt-8 animate-fade-in">
           <CardContent className="p-6">
             <div className="flex items-center gap-3 mb-4">
-              <DevHubLogo className="size-7 text-primary" />
+              <DevConnectLogo className="size-7 text-primary" />
               <h3 className="text-lg font-semibold font-headline">Gemini's Answer</h3>
             </div>
             <div className="prose prose-sm max-w-none text-foreground">
