@@ -1,9 +1,20 @@
 'use client';
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Users, Code, Plus, Loader2 } from 'lucide-react';
+import {
+  collection,
+  onSnapshot,
+  query,
+  orderBy,
+  addDoc,
+  serverTimestamp,
+  Timestamp,
+} from 'firebase/firestore';
 
-import { projects as initialProjects, type Project } from '@/lib/data';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
+import type { Project } from '@/lib/data';
+import { inferProjectDetails } from '@/ai/flows/infer-project-details';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,48 +36,117 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { fetchProjectFromGithub } from './actions';
 import { useToast } from '@/hooks/use-toast';
+import { z } from 'zod';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const GithubRepoSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  full_name: z.string(),
+  owner: z.object({
+    login: z.string(),
+    avatar_url: z.string(),
+  }),
+  description: z.string().nullable(),
+  topics: z.array(z.string()),
+  language: z.string().nullable(),
+});
+
+const ReadmeSchema = z.object({
+  content: z.string(),
+});
 
 export default function CollaboratePage() {
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [githubUrl, setGithubUrl] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { user, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
+
+  useEffect(() => {
+    const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const projectsData: Project[] = [];
+      querySnapshot.forEach((doc) => {
+        projectsData.push({ id: doc.id, ...doc.data() } as Project);
+      });
+      setProjects(projectsData);
+      setIsFetching(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const handleAddProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!githubUrl.trim()) return;
+    if (!githubUrl.trim() || !user) return;
 
-    setIsLoading(true);
+    setIsSubmitting(true);
     setError(null);
 
-    const result = await fetchProjectFromGithub(githubUrl);
+    const urlRegex = /github\.com\/([^\/]+)\/([^\/]+)(?:\.git)?\/?$/;
+    const match = githubUrl.match(urlRegex);
 
-    if ('error' in result) {
-      setError(result.error);
-    } else {
-      if (projects.some((p) => p.id === result.id)) {
-        toast({
-          title: 'Project Already Exists',
-          description: `"${result.title}" is already on the board.`,
-          variant: 'destructive',
-        });
-      } else {
-        setProjects((prev) => [result, ...prev]);
-        toast({
-          title: 'Project Added!',
-          description: `"${result.title}" has been added to the board.`,
-        });
-      }
-      setGithubUrl('');
-      setDialogOpen(false);
+    if (!match) {
+      setError('Invalid GitHub repository URL.');
+      setIsSubmitting(false);
+      return;
     }
 
-    setIsLoading(false);
+    const [, owner, repo] = match;
+
+    try {
+      const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+      if (!repoResponse.ok) throw new Error('Failed to fetch repository data.');
+      const repoData = await repoResponse.json();
+      const parsedRepo = GithubRepoSchema.parse(repoData);
+
+      let readmeContent = parsedRepo.description || '';
+      const readmeResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`);
+      if (readmeResponse.ok) {
+        const readmeData = await readmeResponse.json();
+        const parsedReadme = ReadmeSchema.parse(readmeData);
+        readmeContent = Buffer.from(parsedReadme.content, 'base64').toString('utf-8');
+      }
+
+      const aiDetails = await inferProjectDetails({
+        readmeContent,
+        topics: parsedRepo.topics,
+        language: parsedRepo.language,
+      });
+
+      const newProject = {
+        title: parsedRepo.name,
+        description: aiDetails.description,
+        skills: aiDetails.skills.length > 0 ? aiDetails.skills : ['no-skills-inferred'],
+        author: parsedRepo.owner.login,
+        avatar: parsedRepo.owner.avatar_url,
+        gh_id: parsedRepo.id,
+        createdAt: serverTimestamp() as Timestamp,
+      };
+
+      await addDoc(collection(db, 'projects'), newProject);
+
+      toast({
+        title: 'Project Added!',
+        description: `"${newProject.title}" has been added to the board.`,
+      });
+      setGithubUrl('');
+      setDialogOpen(false);
+    } catch (err: any) {
+      console.error(err);
+      setError('Failed to add project. ' + (err.message || 'Please try again.'));
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+  
+  const isLoading = isAuthLoading || isFetching;
 
   return (
     <div className="container mx-auto">
@@ -81,7 +161,7 @@ export default function CollaboratePage() {
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button>
+            <Button disabled={!user}>
               <Plus className="mr-2 size-4" />
               Add Project
             </Button>
@@ -93,25 +173,23 @@ export default function CollaboratePage() {
                 Enter a public repository URL. We'll fetch the details for you.
               </DialogDescription>
             </DialogHeader>
-            <form
-              onSubmit={handleAddProject}
-            >
+            <form onSubmit={handleAddProject}>
               <div className="grid gap-4 py-4">
                 <Input
                   id="github-url"
                   placeholder="https://github.com/owner/repo"
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
-                  disabled={isLoading}
+                  disabled={isSubmitting}
                 />
                 {error && <p className="text-sm text-destructive">{error}</p>}
               </div>
               <DialogFooter>
-                 <Button type="submit" disabled={isLoading || !githubUrl.trim()}>
-                  {isLoading ? (
+                <Button type="submit" disabled={isSubmitting || !githubUrl.trim()}>
+                  {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 size-4 animate-spin" />
-                      Fetching...
+                      Adding...
                     </>
                   ) : (
                     'Add Project'
@@ -122,43 +200,49 @@ export default function CollaboratePage() {
           </DialogContent>
         </Dialog>
       </header>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {projects.map((project) => (
-          <Card key={project.id} className="flex flex-col">
-            <CardHeader>
-              <CardTitle className="font-headline text-xl">
-                {project.title}
-              </CardTitle>
-              <CardDescription>{project.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex-grow">
-              <h4 className="font-semibold mb-2 text-sm flex items-center gap-2">
-                <Code className="size-4 text-primary" />
-                Required Skills
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                {project.skills.map((skill) => (
-                  <Badge key={skill} variant="secondary">
-                    {skill}
-                  </Badge>
-                ))}
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={project.avatar} alt={project.author} />
-                  <AvatarFallback>{project.author.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <span className="text-sm font-medium">{project.author}</span>
-              </div>
-              <Button>
-                <Users className="mr-2 size-4" /> Join Project
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
+      {isLoading ? (
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i}><CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader><CardContent><Skeleton className="h-20 w-full" /></CardContent><CardFooter><Skeleton className="h-10 w-full" /></CardFooter></Card>
+            ))}
+         </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {projects.map((project) => (
+            <Card key={project.id} className="flex flex-col">
+              <CardHeader>
+                <CardTitle className="font-headline text-xl">{project.title}</CardTitle>
+                <CardDescription>{project.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-grow">
+                <h4 className="font-semibold mb-2 text-sm flex items-center gap-2">
+                  <Code className="size-4 text-primary" />
+                  Required Skills
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {project.skills.map((skill) => (
+                    <Badge key={skill} variant="secondary">
+                      {skill}
+                    </Badge>
+                  ))}
+                </div>
+              </CardContent>
+              <CardFooter className="flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={project.avatar} alt={project.author} />
+                    <AvatarFallback>{project.author.charAt(0)}</AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm font-medium">{project.author}</span>
+                </div>
+                <Button disabled={!user}>
+                  <Users className="mr-2 size-4" /> Join Project
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

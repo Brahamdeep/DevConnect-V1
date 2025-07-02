@@ -1,10 +1,12 @@
 'use client';
-
-import { useState } from 'react';
-import { Bookmark, Calendar, Tag } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Bookmark, Calendar } from 'lucide-react';
+import { doc, getDoc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 import { events } from '@/lib/data';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
+import { db } from '@/lib/firebase';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,27 +20,60 @@ import {
 import { useToast } from '@/hooks/use-toast';
 
 export default function EventsPage() {
+  const { user } = useAuth();
   const [savedEvents, setSavedEvents] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
-  const toggleSave = (eventId: string, eventTitle: string) => {
-    setSavedEvents((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(eventId)) {
-        newSet.delete(eventId);
+  useEffect(() => {
+    async function fetchSavedEvents() {
+      if (user) {
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists() && userDoc.data().savedEvents) {
+          setSavedEvents(new Set(userDoc.data().savedEvents));
+        }
+      }
+    }
+    fetchSavedEvents();
+  }, [user]);
+
+  const toggleSave = async (eventId: string, eventTitle: string) => {
+    if (!user) {
+      toast({
+        title: 'Authentication Required',
+        description: 'Please log in to save events.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const userDocRef = doc(db, 'users', user.uid);
+    const isSaved = savedEvents.has(eventId);
+
+    try {
+      if (isSaved) {
+        await updateDoc(userDocRef, { savedEvents: arrayRemove(eventId) });
+        setSavedEvents((prev) => {
+          const newSet = new Set(prev);
+          newSet.delete(eventId);
+          return newSet;
+        });
         toast({
           title: 'Event Unsaved',
           description: `"${eventTitle}" has been removed from your saved events.`,
         });
       } else {
-        newSet.add(eventId);
+        await updateDoc(userDocRef, { savedEvents: arrayUnion(eventId) });
+        setSavedEvents((prev) => new Set(prev).add(eventId));
         toast({
           title: 'Event Saved!',
           description: `"${eventTitle}" has been added to your saved events.`,
         });
       }
-      return newSet;
-    });
+    } catch (error) {
+        console.error("Error updating saved events: ", error);
+        toast({ title: 'Error', description: 'Could not update your saved events.', variant: 'destructive' });
+    }
   };
 
   return (
@@ -62,11 +97,12 @@ export default function EventsPage() {
                   size="icon"
                   onClick={() => toggleSave(event.id, event.title)}
                   aria-label={savedEvents.has(event.id) ? 'Unsave event' : 'Save event'}
+                  disabled={!user}
                 >
                   <Bookmark
                     className={cn(
                       'size-5 transition-colors',
-                      savedEvents.has(event.id)
+                      user && savedEvents.has(event.id)
                         ? 'fill-accent text-accent'
                         : 'text-muted-foreground'
                     )}

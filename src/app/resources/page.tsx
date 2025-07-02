@@ -1,20 +1,16 @@
 'use client';
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, Loader2, Bookmark, ExternalLink } from 'lucide-react';
+import { doc, getDoc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 import {
   suggestResources,
   type SuggestResourcesOutput,
 } from '@/ai/flows/suggest-resources';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -26,7 +22,21 @@ export default function ResourcesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedResources, setSavedResources] = useState<Set<string>>(new Set());
+  const { user } = useAuth();
   const { toast } = useToast();
+
+  useEffect(() => {
+    async function fetchSavedResources() {
+      if (user) {
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists() && userDoc.data().savedResources) {
+          setSavedResources(new Set(userDoc.data().savedResources));
+        }
+      }
+    }
+    fetchSavedResources();
+  }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,24 +57,43 @@ export default function ResourcesPage() {
     }
   };
 
-  const toggleSave = (resourceName: string) => {
-    setSavedResources((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(resourceName)) {
-        newSet.delete(resourceName);
-        toast({
-          title: 'Resource Unsaved',
-          description: `"${resourceName}" removed from your saved list.`,
-        });
-      } else {
-        newSet.add(resourceName);
-        toast({
-          title: 'Resource Saved!',
-          description: `"${resourceName}" added to your saved list.`,
-        });
-      }
-      return newSet;
-    });
+  const toggleSave = async (resourceName: string) => {
+    if (!user) {
+      toast({
+        title: 'Authentication Required',
+        description: 'Please log in to save resources.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const userDocRef = doc(db, 'users', user.uid);
+    const isSaved = savedResources.has(resourceName);
+    
+    try {
+        if (isSaved) {
+            await updateDoc(userDocRef, { savedResources: arrayRemove(resourceName) });
+            setSavedResources((prev) => {
+                const newSet = new Set(prev);
+                newSet.delete(resourceName);
+                return newSet;
+            });
+            toast({
+                title: 'Resource Unsaved',
+                description: `"${resourceName}" removed from your saved list.`,
+            });
+        } else {
+            await updateDoc(userDocRef, { savedResources: arrayUnion(resourceName) });
+            setSavedResources((prev) => new Set(prev).add(resourceName));
+            toast({
+                title: 'Resource Saved!',
+                description: `"${resourceName}" added to your saved list.`,
+            });
+        }
+    } catch (error) {
+        console.error("Error updating saved resources: ", error);
+        toast({ title: 'Error', description: 'Could not update your saved resources.', variant: 'destructive' });
+    }
   };
 
   return (
@@ -127,11 +156,12 @@ export default function ResourcesPage() {
                       size="icon"
                       onClick={() => toggleSave(resource)}
                       aria-label={savedResources.has(resource) ? 'Unsave resource' : 'Save resource'}
+                      disabled={!user}
                     >
                       <Bookmark
                         className={cn(
                           'size-4 transition-colors',
-                          savedResources.has(resource)
+                          user && savedResources.has(resource)
                             ? 'fill-accent text-accent'
                             : 'text-muted-foreground'
                         )}

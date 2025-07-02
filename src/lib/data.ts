@@ -1,3 +1,5 @@
+import type { Timestamp } from "firebase/firestore";
+
 export type Project = {
   id: string;
   title: string;
@@ -5,6 +7,7 @@ export type Project = {
   skills: string[];
   author: string;
   avatar: string;
+  createdAt: Timestamp;
 };
 
 export const events = [
@@ -39,40 +42,5 @@ export const events = [
     description: 'A week-long intensive bootcamp to build and deploy your first Flutter app.',
     category: 'Bootcamp',
     tags: ['Mobile Dev', 'Flutter', 'Intermediate'],
-  },
-];
-
-export const projects: Project[] = [
-  {
-    id: 'proj_1',
-    title: 'Campus Eats - Food Discovery App',
-    description: 'An app to help students find the best food deals on and around campus. Looking for a UI/UX designer and a backend developer.',
-    skills: ['React Native', 'Firebase', 'UI/UX Design'],
-    author: 'Alice Johnson',
-    avatar: 'https://i.pravatar.cc/150?u=alice'
-  },
-  {
-    id: 'proj_2',
-    title: 'AI Study Buddy',
-    description: 'A project to create an AI-powered chatbot that helps students with their coursework. We need Python developers familiar with NLP.',
-    skills: ['Python', 'TensorFlow', 'NLP'],
-    author: 'Bob Williams',
-    avatar: 'https://i.pravatar.cc/150?u=bob'
-  },
-  {
-    id: 'proj_3',
-    title: 'Open Source College Website',
-    description: 'Let\'s rebuild the official college website to be faster, more modern, and open source. Web developers of all levels are welcome.',
-    skills: ['Next.js', 'Tailwind CSS', 'Vercel'],
-    author: 'Charlie Brown',
-    avatar: 'https://i.pravatar.cc/150?u=charlie'
-  },
-  {
-    id: 'proj_4',
-    title: '3D Campus Tour in WebGL',
-    description: 'Create an interactive 3D tour of our campus using Three.js and WebGL. Seeking developers with a passion for graphics programming.',
-    skills: ['Three.js', 'WebGL', 'Blender'],
-    author: 'Diana Prince',
-    avatar: 'https://i.pravatar.cc/150?u=diana'
   },
 ];
