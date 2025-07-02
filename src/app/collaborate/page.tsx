@@ -144,12 +144,12 @@ export default function CollaboratePage() {
         description: `"${newProject.title}" has been added to the board.`,
       });
       setGithubUrl('');
+      setIsSubmitting(false);
       setDialogOpen(false);
     } catch (err: any) {
       console.error(err);
       setError('Failed to add project. ' + (err.message || 'Please try again.'));
       toast({ title: 'Error', description: err.message, variant: 'destructive' });
-    } finally {
       setIsSubmitting(false);
     }
   };
