@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Lightbulb, Send, Loader2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 
 import { askGemini, type AskGeminiOutput } from '@/ai/flows/ask-gemini';
 import { Button } from '@/components/ui/button';
@@ -78,9 +79,7 @@ export default function AskPage() {
               <h3 className="text-lg font-semibold font-headline">Gemini's Answer</h3>
             </div>
             <div className="prose prose-sm max-w-none text-foreground">
-              {result.answer.split('\n').map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
+              <ReactMarkdown>{result.answer}</ReactMarkdown>
             </div>
           </CardContent>
         </Card>
