@@ -1,3 +1,4 @@
+
 // src/app/signup/page.tsx
 'use client';
 import { useState } from 'react';
@@ -19,6 +20,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { DevConnectLogo } from '@/components/icons';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -27,9 +29,14 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const { isFirebaseEnabled } = useAuth();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isFirebaseEnabled || !auth || !db) {
+        toast({ title: 'Sign Up Failed', description: 'Firebase is not configured correctly.', variant: 'destructive' });
+        return;
+    }
     if (password.length < 6) {
         toast({
             title: 'Sign Up Failed',
@@ -68,7 +75,7 @@ export default function SignupPage() {
     } catch (error: any) {
       toast({
         title: 'Sign Up Failed',
-        description: error.message,
+        description: 'An unexpected error occurred.',
         variant: 'destructive',
       });
     } finally {
@@ -101,6 +108,7 @@ export default function SignupPage() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Doe"
                 required
+                disabled={!isFirebaseEnabled || isLoading}
               />
             </div>
             <div className="space-y-2">
@@ -112,6 +120,7 @@ export default function SignupPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="m@example.com"
                 required
+                disabled={!isFirebaseEnabled || isLoading}
               />
             </div>
             <div className="space-y-2">
@@ -123,9 +132,10 @@ export default function SignupPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
+                disabled={!isFirebaseEnabled || isLoading}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" className="w-full" disabled={!isFirebaseEnabled || isLoading}>
               {isLoading ? <Loader2 className="animate-spin" /> : 'Sign Up'}
             </Button>
           </form>

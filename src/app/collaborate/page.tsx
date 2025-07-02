@@ -1,6 +1,7 @@
+
 'use client';
 import { useState, useEffect } from 'react';
-import { Users, Code, Plus, Loader2 } from 'lucide-react';
+import { Users, Code, Plus, Loader2, AlertTriangle } from 'lucide-react';
 import {
   collection,
   onSnapshot,
@@ -39,6 +40,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const GithubRepoSchema = z.object({
   id: z.number(),
@@ -61,13 +63,17 @@ export default function CollaboratePage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [githubUrl, setGithubUrl] = useState('');
-  const [isFetching, setIsFetching] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
+    if (!isFirebaseEnabled || !db) {
+        setIsFetching(false);
+        return;
+    }
     const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const projectsData: Project[] = [];
@@ -76,14 +82,16 @@ export default function CollaboratePage() {
       });
       setProjects(projectsData);
       setIsFetching(false);
+    }, () => {
+        setIsFetching(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [isFirebaseEnabled]);
 
   const handleAddProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!githubUrl.trim() || !user) return;
+    if (!githubUrl.trim() || !user || !db) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -161,7 +169,7 @@ export default function CollaboratePage() {
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button disabled={!user}>
+            <Button disabled={!user || !isFirebaseEnabled}>
               <Plus className="mr-2 size-4" />
               Add Project
             </Button>
@@ -200,7 +208,15 @@ export default function CollaboratePage() {
           </DialogContent>
         </Dialog>
       </header>
-      {isLoading ? (
+      {!isFirebaseEnabled ? (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Feature Disabled</AlertTitle>
+            <AlertDescription>
+                Firebase is not configured. Please add your credentials to the <code>.env</code> file to use the collaboration board.
+            </AlertDescription>
+         </Alert>
+      ) : isLoading ? (
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
                 <Card key={i}><CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader><CardContent><Skeleton className="h-20 w-full" /></CardContent><CardFooter><Skeleton className="h-10 w-full" /></CardFooter></Card>

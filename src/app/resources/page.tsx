@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect } from 'react';
 import { Search, Loader2, Bookmark, ExternalLink } from 'lucide-react';
@@ -22,12 +23,12 @@ export default function ResourcesPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedResources, setSavedResources] = useState<Set<string>>(new Set());
-  const { user } = useAuth();
+  const { user, isFirebaseEnabled } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
     async function fetchSavedResources() {
-      if (user) {
+      if (user && isFirebaseEnabled && db) {
         const userDocRef = doc(db, 'users', user.uid);
         const userDoc = await getDoc(userDocRef);
         if (userDoc.exists() && userDoc.data().savedResources) {
@@ -36,7 +37,7 @@ export default function ResourcesPage() {
       }
     }
     fetchSavedResources();
-  }, [user]);
+  }, [user, isFirebaseEnabled]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +66,11 @@ export default function ResourcesPage() {
         variant: 'destructive',
       });
       return;
+    }
+
+    if (!isFirebaseEnabled || !db) {
+        toast({ title: 'Error', description: 'Database not configured.', variant: 'destructive' });
+        return;
     }
 
     const userDocRef = doc(db, 'users', user.uid);
@@ -156,12 +162,12 @@ export default function ResourcesPage() {
                       size="icon"
                       onClick={() => toggleSave(resource)}
                       aria-label={savedResources.has(resource) ? 'Unsave resource' : 'Save resource'}
-                      disabled={!user}
+                      disabled={!user || !isFirebaseEnabled}
                     >
                       <Bookmark
                         className={cn(
                           'size-4 transition-colors',
-                          user && savedResources.has(resource)
+                          user && isFirebaseEnabled && savedResources.has(resource)
                             ? 'fill-accent text-accent'
                             : 'text-muted-foreground'
                         )}

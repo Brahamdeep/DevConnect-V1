@@ -1,3 +1,4 @@
+
 // src/app/login/page.tsx
 'use client';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { DevConnectLogo } from '@/components/icons';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -25,9 +27,14 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const { isFirebaseEnabled } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isFirebaseEnabled || !auth) {
+        toast({ title: 'Login Failed', description: 'Firebase is not configured correctly.', variant: 'destructive' });
+        return;
+    }
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
@@ -39,7 +46,7 @@ export default function LoginPage() {
         description:
           error.code === 'auth/invalid-credential'
             ? 'Invalid email or password.'
-            : error.message,
+            : 'An unexpected error occurred.',
         variant: 'destructive',
       });
     } finally {
@@ -70,6 +77,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="m@example.com"
                 required
+                disabled={!isFirebaseEnabled || isLoading}
               />
             </div>
             <div className="space-y-2">
@@ -80,9 +88,10 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                disabled={!isFirebaseEnabled || isLoading}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" className="w-full" disabled={!isFirebaseEnabled || isLoading}>
               {isLoading ? <Loader2 className="animate-spin" /> : 'Login'}
             </Button>
           </form>

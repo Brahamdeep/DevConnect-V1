@@ -1,3 +1,4 @@
+
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,8 +13,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { AtSign, Bookmark, Calendar, Edit, Users, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AtSign, Bookmark, Calendar, Edit, Users, Loader2, AlertTriangle } from 'lucide-react';
 
 type UserProfile = {
   displayName: string;
@@ -25,40 +26,63 @@ type UserProfile = {
 };
 
 export default function ProfilePage() {
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!isAuthLoading && !user) {
+    if (!isAuthLoading && !user && isFirebaseEnabled) {
       router.push('/login');
     }
-  }, [user, isAuthLoading, router]);
+  }, [user, isAuthLoading, router, isFirebaseEnabled]);
 
   useEffect(() => {
     async function fetchProfile() {
-      if (user) {
+      if (user && isFirebaseEnabled && db) {
         const docRef = doc(db, 'users', user.uid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           setProfile(docSnap.data() as UserProfile);
         } else {
-          // Handle case where user doc doesn't exist yet
           console.log("No such document!");
         }
         setIsLoading(false);
+      } else {
+          setIsLoading(false);
       }
     }
     if (user) {
       fetchProfile();
     }
-  }, [user]);
+  }, [user, isFirebaseEnabled]);
 
-  if (isAuthLoading || isLoading || !user || !profile) {
+  if (isAuthLoading || isLoading) {
     return (
         <div className="container mx-auto max-w-5xl flex items-center justify-center min-h-[60vh]">
             <Loader2 className="size-12 animate-spin text-primary" />
+        </div>
+    );
+  }
+
+  if (!isFirebaseEnabled) {
+    return (
+        <div className="container mx-auto max-w-5xl">
+            <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Feature Disabled</AlertTitle>
+                <AlertDescription>
+                    Firebase is not configured. Please add your credentials to the <code>.env</code> file to use user profiles.
+                </AlertDescription>
+            </Alert>
+        </div>
+    )
+  }
+
+  if (!user || !profile) {
+    return (
+        <div className="container mx-auto max-w-5xl flex items-center justify-center min-h-[60vh]">
+            <p>Could not load profile.</p>
         </div>
     );
   }

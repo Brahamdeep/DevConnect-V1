@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect } from 'react';
 import { Bookmark, Calendar } from 'lucide-react';
@@ -20,13 +21,13 @@ import {
 import { useToast } from '@/hooks/use-toast';
 
 export default function EventsPage() {
-  const { user } = useAuth();
+  const { user, isFirebaseEnabled } = useAuth();
   const [savedEvents, setSavedEvents] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   useEffect(() => {
     async function fetchSavedEvents() {
-      if (user) {
+      if (user && isFirebaseEnabled && db) {
         const userDocRef = doc(db, 'users', user.uid);
         const userDoc = await getDoc(userDocRef);
         if (userDoc.exists() && userDoc.data().savedEvents) {
@@ -35,7 +36,7 @@ export default function EventsPage() {
       }
     }
     fetchSavedEvents();
-  }, [user]);
+  }, [user, isFirebaseEnabled]);
 
   const toggleSave = async (eventId: string, eventTitle: string) => {
     if (!user) {
@@ -45,6 +46,11 @@ export default function EventsPage() {
         variant: 'destructive',
       });
       return;
+    }
+
+    if (!isFirebaseEnabled || !db) {
+        toast({ title: 'Error', description: 'Database not configured.', variant: 'destructive' });
+        return;
     }
 
     const userDocRef = doc(db, 'users', user.uid);
@@ -97,12 +103,12 @@ export default function EventsPage() {
                   size="icon"
                   onClick={() => toggleSave(event.id, event.title)}
                   aria-label={savedEvents.has(event.id) ? 'Unsave event' : 'Save event'}
-                  disabled={!user}
+                  disabled={!user || !isFirebaseEnabled}
                 >
                   <Bookmark
                     className={cn(
                       'size-5 transition-colors',
-                      user && savedEvents.has(event.id)
+                      user && isFirebaseEnabled && savedEvents.has(event.id)
                         ? 'fill-accent text-accent'
                         : 'text-muted-foreground'
                     )}

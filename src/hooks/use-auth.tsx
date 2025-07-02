@@ -1,7 +1,8 @@
+
 // src/hooks/use-auth.tsx
 'use client';
 import type { User } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, isFirebaseEnabled as firebaseEnabled } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   createContext,
@@ -14,11 +15,13 @@ import {
 type AuthContextType = {
   user: User | null;
   isLoading: boolean;
+  isFirebaseEnabled: boolean;
 };
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   isLoading: true,
+  isFirebaseEnabled: false,
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -26,15 +29,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    if (auth && firebaseEnabled) {
+      const unsubscribe = onAuthStateChanged(auth, (user) => {
+        setUser(user);
+        setIsLoading(false);
+      });
+      return () => unsubscribe();
+    } else {
       setIsLoading(false);
-    });
-    return () => unsubscribe();
+    }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading }}>
+    <AuthContext.Provider value={{ user, isLoading, isFirebaseEnabled: firebaseEnabled }}>
       {children}
     </AuthContext.Provider>
   );

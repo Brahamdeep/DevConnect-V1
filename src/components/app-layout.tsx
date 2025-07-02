@@ -1,3 +1,4 @@
+
 'use client';
 import type { ReactNode } from 'react';
 import {
@@ -52,11 +53,12 @@ const navItems = [
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isFirebaseEnabled } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
   const handleLogout = async () => {
+    if (!auth) return;
     try {
       await signOut(auth);
       toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
@@ -69,7 +71,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
   if (isAuthPage) {
-    return <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">{children}</main>;
+     return (
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+            {!isFirebaseEnabled && (
+                <div className="w-full max-w-md mx-auto bg-destructive text-destructive-foreground p-3 text-center text-sm mb-4 rounded-md">
+                    Firebase is not configured. Please add your credentials to the <code>.env</code> file to enable authentication.
+                </div>
+            )}
+            {children}
+        </main>
+    );
   }
 
   return (
@@ -103,7 +114,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </SidebarContent>
         <SidebarFooter>
           <SidebarMenu>
-            {user && (
+            {user && isFirebaseEnabled && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
@@ -128,7 +139,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-4 ml-auto">
             {isLoading ? (
               <Skeleton className="h-10 w-10 rounded-full" />
-            ) : user ? (
+            ) : user && isFirebaseEnabled ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-10 w-10 rounded-full">
@@ -151,13 +162,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-                <Button asChild>
+                isFirebaseEnabled && <Button asChild>
                     <Link href="/login"><LogIn className="mr-2" /> Login</Link>
                 </Button>
             )}
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+            {!isFirebaseEnabled && (
+                 <div className="bg-destructive text-destructive-foreground p-3 text-center text-sm mb-4 rounded-md">
+                    Firebase is not configured. Please add your credentials to the <code>.env</code> file. Authentication and database features are disabled.
+                </div>
+            )}
             {children}
         </main>
       </SidebarInset>
