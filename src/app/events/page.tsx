@@ -1,0 +1,103 @@
+'use client';
+
+import { useState } from 'react';
+import { Bookmark, Calendar, Tag } from 'lucide-react';
+
+import { events } from '@/lib/data';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
+
+export default function EventsPage() {
+  const [savedEvents, setSavedEvents] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
+
+  const toggleSave = (eventId: string, eventTitle: string) => {
+    setSavedEvents((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(eventId)) {
+        newSet.delete(eventId);
+        toast({
+          title: 'Event Unsaved',
+          description: `"${eventTitle}" has been removed from your saved events.`,
+        });
+      } else {
+        newSet.add(eventId);
+        toast({
+          title: 'Event Saved!',
+          description: `"${eventTitle}" has been added to your saved events.`,
+        });
+      }
+      return newSet;
+    });
+  };
+
+  return (
+    <div className="container mx-auto">
+      <header className="mb-8">
+        <h1 className="text-4xl font-bold font-headline text-primary tracking-tight">
+          Event Feed
+        </h1>
+        <p className="mt-2 text-lg text-muted-foreground">
+          Discover upcoming workshops, hackathons, and tech talks.
+        </p>
+      </header>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {events.map((event) => (
+          <Card key={event.id} className="flex flex-col">
+            <CardHeader>
+              <div className="flex justify-between items-start">
+                <Badge variant="secondary" className="mb-2">{event.category}</Badge>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => toggleSave(event.id, event.title)}
+                  aria-label={savedEvents.has(event.id) ? 'Unsave event' : 'Save event'}
+                >
+                  <Bookmark
+                    className={cn(
+                      'size-5 transition-colors',
+                      savedEvents.has(event.id)
+                        ? 'fill-accent text-accent'
+                        : 'text-muted-foreground'
+                    )}
+                  />
+                </Button>
+              </div>
+              <CardTitle className="font-headline text-xl">{event.title}</CardTitle>
+              <CardDescription className="flex items-center gap-2 text-sm">
+                <Calendar className="size-4" />
+                {new Date(event.date).toLocaleDateString('en-US', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex-grow">
+              <p className="text-sm text-muted-foreground">{event.description}</p>
+            </CardContent>
+            <CardFooter>
+              <div className="flex flex-wrap gap-2">
+                {event.tags.map((tag) => (
+                  <Badge key={tag} variant="outline">
+                     {tag}
+                  </Badge>
+                ))}
+              </div>
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
