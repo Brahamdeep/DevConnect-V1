@@ -41,7 +41,6 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const additionalUserInfo = getAdditionalUserInfo(result);
-      // Correctly get the GitHub username from the provider's profile data
       const githubUsername = (additionalUserInfo?.profile as any)?.login;
 
 
@@ -49,16 +48,26 @@ export default function LoginPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
+        // New user: create the full profile
         await setDoc(userDocRef, {
           uid: user.uid,
           displayName: user.displayName,
           email: user.email,
+          photoURL: user.photoURL,
           githubUsername: githubUsername || null,
           bio: `Hi, I'm ${user.displayName || 'a new user'}. I'm new here!`,
           skills: [],
           savedEvents: [],
           savedResources: [],
         });
+      } else {
+        // Existing user: update their profile to ensure githubUsername is synced.
+        await setDoc(userDocRef, {
+          displayName: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL,
+          githubUsername: githubUsername || null,
+        }, { merge: true });
       }
 
       toast({ title: 'Login Successful', description: 'Welcome back!' });
