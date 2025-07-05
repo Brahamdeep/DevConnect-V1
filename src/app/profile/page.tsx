@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
@@ -12,8 +12,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AtSign, Bookmark, Calendar, Edit, Users, Loader2, AlertTriangle } from 'lucide-react';
+import { AtSign, Bookmark, Calendar, Edit, Users, Loader2, AlertTriangle, Award, RefreshCw } from 'lucide-react';
 import { GithubIcon } from '@/components/icons';
+import { useToast } from '@/hooks/use-toast';
 
 type UserProfile = {
   displayName: string;
@@ -23,12 +24,16 @@ type UserProfile = {
   savedEvents: string[];
   savedResources: string[];
   githubUsername?: string;
+  points?: number;
+  joinedProjects?: Array<{ projectId: string; repoFullName: string; }>;
 };
 
 export default function ProfilePage() {
   const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     async function fetchProfile() {
@@ -42,13 +47,64 @@ export default function ProfilePage() {
         }
         setIsLoading(false);
       } else {
-          setIsLoading(false);
+        setIsLoading(false);
       }
     }
     if (user) {
       fetchProfile();
     }
   }, [user, isFirebaseEnabled]);
+
+  const handleSyncContributions = async () => {
+    if (!profile || !profile.githubUsername || !profile.joinedProjects || !db || !user) {
+      toast({
+        title: 'Sync Failed',
+        description: 'Missing profile information to sync contributions.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      let totalMergedPRs = 0;
+      // Note: The GitHub Search API has a low rate limit for unauthenticated requests.
+      // For a production app, this would ideally be handled by a backend function.
+      for (const proj of profile.joinedProjects) {
+        const res = await fetch(`https://api.github.com/search/issues?q=repo:${proj.repoFullName}+is:pr+author:${profile.githubUsername}+is:merged`);
+        if (!res.ok) {
+          console.warn(`Failed to fetch PRs for ${proj.repoFullName}. Status: ${res.status}`);
+          continue; // Skip this repo on failure
+        }
+        const data = await res.json();
+        totalMergedPRs += data.total_count || 0;
+      }
+
+      const newPoints = totalMergedPRs * 5;
+      const userDocRef = doc(db, 'users', user.uid);
+      await updateDoc(userDocRef, {
+        points: newPoints,
+      });
+
+      // Update local profile state to reflect new points instantly
+      setProfile(prevProfile => (prevProfile ? { ...prevProfile, points: newPoints } : null));
+
+      toast({
+        title: 'Sync Complete!',
+        description: `You have been awarded ${newPoints} points for ${totalMergedPRs} merged PRs.`,
+      });
+    } catch (error) {
+      console.error('Error syncing contributions:', error);
+      toast({
+        title: 'Sync Error',
+        description: 'Could not sync your contributions at this time.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
 
   if (isAuthLoading || isLoading) {
     return (
@@ -114,7 +170,21 @@ export default function ProfilePage() {
                     <Edit className="mr-2 size-4" /> Edit Profile
                   </Button>
               </div>
+
+              <div className="flex items-center gap-4 mt-4">
+                  <Badge variant="secondary" className="text-base py-1 px-3">
+                      <Award className="mr-2 size-5 text-accent" />
+                      <span className="font-bold">{profile.points || 0}</span>
+                      <span className="ml-1.5 text-muted-foreground">Points</span>
+                  </Badge>
+                  <Button onClick={handleSyncContributions} disabled={isSyncing}>
+                      {isSyncing ? <Loader2 className="mr-2 size-4 animate-spin" /> : <RefreshCw className="mr-2 size-4" />}
+                      Sync Contributions
+                  </Button>
+              </div>
+
               <p className="mt-4 text-foreground/80">{profile.bio}</p>
+
               <div className="mt-4">
                 <h3 className="font-semibold mb-2">Skills</h3>
                 <div className="flex flex-wrap gap-2">

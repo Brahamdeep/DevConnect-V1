@@ -59,6 +59,8 @@ export default function LoginPage() {
           skills: [],
           savedEvents: [],
           savedResources: [],
+          points: 0,
+          joinedProjects: [],
         });
       } else {
         // Existing user: update their profile to ensure githubUsername is synced.

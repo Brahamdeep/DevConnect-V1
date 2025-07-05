@@ -11,6 +11,8 @@ import {
   Timestamp,
   doc,
   getDoc,
+  updateDoc,
+  arrayUnion,
 } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
@@ -62,7 +64,8 @@ const ReadmeSchema = z.object({
 });
 
 type UserProfile = {
-    githubUsername?: string;
+  githubUsername?: string;
+  joinedProjects?: Array<{ projectId: string; repoFullName: string }>;
 };
 
 export default function CollaboratePage() {
@@ -75,11 +78,13 @@ export default function CollaboratePage() {
   const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const { toast } = useToast();
+  const [joinedProjectIds, setJoinedProjectIds] = useState<Set<string>>(new Set());
+  const [joiningProjectId, setJoiningProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isFirebaseEnabled || !db) {
-        setIsFetching(false);
-        return;
+      setIsFetching(false);
+      return;
     }
     const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -90,7 +95,7 @@ export default function CollaboratePage() {
       setProjects(projectsData);
       setIsFetching(false);
     }, () => {
-        setIsFetching(false);
+      setIsFetching(false);
     });
 
     return () => unsubscribe();
@@ -102,7 +107,11 @@ export default function CollaboratePage() {
         const docRef = doc(db, 'users', user.uid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          setUserProfile(docSnap.data() as UserProfile);
+          const profileData = docSnap.data() as UserProfile;
+          setUserProfile(profileData);
+          if (profileData.joinedProjects) {
+            setJoinedProjectIds(new Set(profileData.joinedProjects.map(p => p.projectId)));
+          }
         }
       }
     }
@@ -170,6 +179,7 @@ export default function CollaboratePage() {
 
       const newProject = {
         title: parsedRepo.name,
+        repoFullName: parsedRepo.full_name,
         description: aiDetails.description,
         skills: aiDetails.skills.length > 0 ? aiDetails.skills : ['no-skills-inferred'],
         author: parsedRepo.owner.login,
@@ -194,6 +204,34 @@ export default function CollaboratePage() {
       setError('Failed to add project. ' + errorMessage);
       toast({ title: 'Error', description: errorMessage, variant: 'destructive' });
       setIsSubmitting(false);
+    }
+  };
+
+  const handleJoinProject = async (project: Project) => {
+    if (!user || !db || !project.repoFullName) return;
+    setJoiningProjectId(project.id);
+    const userDocRef = doc(db, 'users', user.uid);
+    try {
+      await updateDoc(userDocRef, {
+        joinedProjects: arrayUnion({
+          projectId: project.id,
+          repoFullName: project.repoFullName
+        })
+      });
+      setJoinedProjectIds(prev => new Set(prev).add(project.id));
+      toast({
+        title: 'Project Joined!',
+        description: `You've joined "${project.title}". Your contributions will now be tracked.`
+      });
+    } catch (error) {
+      console.error("Error joining project:", error);
+      toast({
+        title: "Error",
+        description: "Could not join the project.",
+        variant: "destructive"
+      });
+    } finally {
+      setJoiningProjectId(null);
     }
   };
   
@@ -267,7 +305,11 @@ export default function CollaboratePage() {
          </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {projects.map((project) => (
+          {projects.map((project) => {
+            const isProjectAuthor = userProfile?.githubUsername?.toLowerCase() === project.author.toLowerCase();
+            const hasJoined = joinedProjectIds.has(project.id);
+            const isJoining = joiningProjectId === project.id;
+            return(
             <Card key={project.id} className="flex flex-col">
               <CardHeader>
                 <CardTitle className="font-headline text-xl">{project.title}</CardTitle>
@@ -294,12 +336,16 @@ export default function CollaboratePage() {
                   </Avatar>
                   <span className="text-sm font-medium">{project.author}</span>
                 </div>
-                <Button disabled={!user}>
-                  <Users className="mr-2 size-4" /> Join Project
+                <Button 
+                    onClick={() => handleJoinProject(project)}
+                    disabled={!user || hasJoined || isProjectAuthor || isJoining}
+                >
+                  {isJoining ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />} 
+                  {hasJoined ? 'Joined' : 'Join Project'}
                 </Button>
               </CardFooter>
             </Card>
-          ))}
+          )})}
         </div>
       )}
     </div>

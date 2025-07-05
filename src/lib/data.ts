@@ -7,6 +7,8 @@ export type Project = {
   skills: string[];
   author: string;
   avatar: string;
+  repoFullName: string;
+  gh_id: number;
   createdAt: Timestamp;
 };
 
