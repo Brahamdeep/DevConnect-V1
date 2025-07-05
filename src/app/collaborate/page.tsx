@@ -340,8 +340,14 @@ export default function CollaboratePage() {
                     onClick={() => handleJoinProject(project)}
                     disabled={!user || hasJoined || isProjectAuthor || isJoining}
                 >
-                  {isJoining ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Users className="mr-2 size-4" />} 
-                  {hasJoined ? 'Joined' : 'Join Project'}
+                    {isJoining ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : isProjectAuthor ? (
+                        <Code className="mr-2 size-4" />
+                    ) : (
+                        <Users className="mr-2 size-4" />
+                    )}
+                    {isProjectAuthor ? 'Your Project' : hasJoined ? 'Joined' : 'Join Project'}
                 </Button>
               </CardFooter>
             </Card>

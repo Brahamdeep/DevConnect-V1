@@ -17,7 +17,7 @@ import { GithubIcon } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
 
 type UserProfile = {
-  displayName: string;
+  displayName: string | null;
   email: string;
   bio: string;
   skills: string[];
@@ -144,15 +144,15 @@ export default function ProfilePage() {
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row items-start gap-6">
             <Avatar className="h-28 w-28 border-4 border-primary/20">
-              <AvatarImage src={user.photoURL || ''} alt={profile.displayName} />
+              <AvatarImage src={user.photoURL || ''} alt={profile.displayName || profile.githubUsername || ''} />
               <AvatarFallback className="text-4xl">
-                {profile.displayName.charAt(0)}
+                {(profile.displayName || profile.githubUsername || 'U').charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
               <div className="flex justify-between items-start">
                   <div>
-                    <h1 className="text-3xl font-bold font-headline">{profile.displayName}</h1>
+                    <h1 className="text-3xl font-bold font-headline">{profile.displayName || profile.githubUsername}</h1>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground mt-1">
                         <div className="flex items-center gap-2">
                             <AtSign className="size-4" />
