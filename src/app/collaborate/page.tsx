@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect } from 'react';
 import { Users, Code, Plus, Loader2, AlertTriangle } from 'lucide-react';
@@ -10,6 +9,8 @@ import {
   addDoc,
   serverTimestamp,
   Timestamp,
+  doc,
+  getDoc,
 } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
@@ -53,11 +54,16 @@ const GithubRepoSchema = z.object({
   description: z.string().nullable(),
   topics: z.array(z.string()),
   language: z.string().nullable(),
+  private: z.boolean(),
 });
 
 const ReadmeSchema = z.object({
   content: z.string(),
 });
+
+type UserProfile = {
+    githubUsername?: string;
+};
 
 export default function CollaboratePage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -67,6 +73,7 @@ export default function CollaboratePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { user, isLoading: isAuthLoading, isFirebaseEnabled } = useAuth();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -89,6 +96,21 @@ export default function CollaboratePage() {
     return () => unsubscribe();
   }, [isFirebaseEnabled]);
 
+  useEffect(() => {
+    async function fetchProfile() {
+      if (user && isFirebaseEnabled && db) {
+        const docRef = doc(db, 'users', user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          setUserProfile(docSnap.data() as UserProfile);
+        }
+      }
+    }
+    if (user) {
+      fetchProfile();
+    }
+  }, [user, isFirebaseEnabled]);
+
   const handleAddProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!githubUrl.trim() || !user || !db) return;
@@ -108,10 +130,29 @@ export default function CollaboratePage() {
     const [, owner, repo] = match;
 
     try {
+      if (!userProfile?.githubUsername) {
+        setError('Your GitHub username is not linked. Please try logging out and back in to sync your account.');
+        setIsSubmitting(false);
+        return;
+      }
+      
       const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
-      if (!repoResponse.ok) throw new Error('Failed to fetch repository data.');
+      if (!repoResponse.ok) throw new Error('Failed to fetch repository data. The repository might be private or does not exist.');
       const repoData = await repoResponse.json();
       const parsedRepo = GithubRepoSchema.parse(repoData);
+
+      if (parsedRepo.private) {
+        setError('Only public repositories can be added.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (parsedRepo.owner.login.toLowerCase() !== userProfile.githubUsername.toLowerCase()) {
+        setError(`You can only add your own public repositories. This repository is owned by "${parsedRepo.owner.login}".`);
+        setIsSubmitting(false);
+        return;
+      }
+
 
       let readmeContent = parsedRepo.description || '';
       const readmeResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}/readme`);
@@ -138,18 +179,20 @@ export default function CollaboratePage() {
       };
 
       await addDoc(collection(db, 'projects'), newProject);
+      
+      setGithubUrl('');
+      setDialogOpen(false);
+      setIsSubmitting(false);
 
       toast({
         title: 'Project Added!',
         description: `"${newProject.title}" has been added to the board.`,
       });
-      setGithubUrl('');
-      setIsSubmitting(false);
-      setDialogOpen(false);
     } catch (err: any) {
       console.error(err);
-      setError('Failed to add project. ' + (err.message || 'Please try again.'));
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+      const errorMessage = err.message || 'Please try again.';
+      setError('Failed to add project. ' + errorMessage);
+      toast({ title: 'Error', description: errorMessage, variant: 'destructive' });
       setIsSubmitting(false);
     }
   };
@@ -176,9 +219,9 @@ export default function CollaboratePage() {
           </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle>Add Project from GitHub</DialogTitle>
+              <DialogTitle>Add Your Project from GitHub</DialogTitle>
               <DialogDescription>
-                Enter a public repository URL. We'll fetch the details for you.
+                Enter a public repository URL that you own. We'll fetch the details.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleAddProject}>

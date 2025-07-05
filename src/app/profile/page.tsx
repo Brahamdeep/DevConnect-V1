@@ -1,4 +1,3 @@
-
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -14,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AtSign, Bookmark, Calendar, Edit, Users, Loader2, AlertTriangle } from 'lucide-react';
+import { GithubIcon } from '@/components/icons';
 
 type UserProfile = {
   displayName: string;
@@ -22,6 +22,7 @@ type UserProfile = {
   skills: string[];
   savedEvents: string[];
   savedResources: string[];
+  githubUsername?: string;
 };
 
 export default function ProfilePage() {
@@ -96,9 +97,17 @@ export default function ProfilePage() {
               <div className="flex justify-between items-start">
                   <div>
                     <h1 className="text-3xl font-bold font-headline">{profile.displayName}</h1>
-                    <div className="flex items-center gap-2 text-muted-foreground mt-1">
-                        <AtSign className="size-4" />
-                        <a href={`mailto:${profile.email}`} className="hover:underline">{profile.email}</a>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground mt-1">
+                        <div className="flex items-center gap-2">
+                            <AtSign className="size-4" />
+                            <a href={`mailto:${profile.email}`} className="hover:underline">{profile.email}</a>
+                        </div>
+                        {profile.githubUsername && (
+                            <div className="flex items-center gap-2">
+                                <GithubIcon className="size-4 fill-current" />
+                                <a href={`https://github.com/${profile.githubUsername}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{profile.githubUsername}</a>
+                            </div>
+                        )}
                     </div>
                   </div>
                   <Button variant="outline">
