@@ -1,7 +1,6 @@
-
 // src/lib/firebase.ts
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth, GoogleAuthProvider, GithubAuthProvider } from 'firebase/auth';
+import { getAuth, type Auth, GithubAuthProvider } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -17,7 +16,6 @@ let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
 let isFirebaseEnabled = false;
-let googleProvider: GoogleAuthProvider | null = null;
 let githubProvider: GithubAuthProvider | null = null;
 
 // Initialize Firebase only if the API key and project ID are provided
@@ -26,7 +24,6 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
         app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
         auth = getAuth(app);
         db = getFirestore(app);
-        googleProvider = new GoogleAuthProvider();
         githubProvider = new GithubAuthProvider();
         isFirebaseEnabled = true;
     } catch (e) {
@@ -38,4 +35,4 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
 }
 
 
-export { app, auth, db, isFirebaseEnabled, googleProvider, githubProvider };
+export { app, auth, db, isFirebaseEnabled, githubProvider };
