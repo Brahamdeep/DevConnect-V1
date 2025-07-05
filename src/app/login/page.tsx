@@ -41,7 +41,8 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const additionalUserInfo = getAdditionalUserInfo(result);
-      const githubUsername = additionalUserInfo?.username;
+      // Correctly get the GitHub username from the provider's profile data
+      const githubUsername = (additionalUserInfo?.profile as any)?.login;
 
 
       const userDocRef = doc(db, 'users', user.uid);
