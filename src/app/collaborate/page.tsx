@@ -11,7 +11,7 @@ import {
   Timestamp,
   doc,
   getDoc,
-  updateDoc,
+  setDoc,
   arrayUnion,
 } from 'firebase/firestore';
 
@@ -191,8 +191,8 @@ export default function CollaboratePage() {
       await addDoc(collection(db, 'projects'), newProject);
       
       setGithubUrl('');
-      setDialogOpen(false);
       setIsSubmitting(false);
+      setDialogOpen(false);
 
       toast({
         title: 'Project Added!',
@@ -212,12 +212,16 @@ export default function CollaboratePage() {
     setJoiningProjectId(project.id);
     const userDocRef = doc(db, 'users', user.uid);
     try {
-      await updateDoc(userDocRef, {
+      // Use setDoc with { merge: true } for a more robust update.
+      // This will create the `joinedProjects` field if it's missing,
+      // preventing errors for users with older profile structures.
+      await setDoc(userDocRef, {
         joinedProjects: arrayUnion({
           projectId: project.id,
           repoFullName: project.repoFullName
         })
-      });
+      }, { merge: true });
+      
       setJoinedProjectIds(prev => new Set(prev).add(project.id));
       toast({
         title: 'Project Joined!',
