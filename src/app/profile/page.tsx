@@ -1,7 +1,9 @@
+
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { Linkedin, Twitter } from 'lucide-react';
 
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
@@ -15,8 +17,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AtSign, Bookmark, Calendar, Edit, Users, Loader2, AlertTriangle, Award, RefreshCw } from 'lucide-react';
 import { GithubIcon } from '@/components/icons';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { EditProfileForm, type ProfileFormValues } from './edit-profile-form';
 
-type UserProfile = {
+export type UserProfile = {
+  uid: string;
   displayName: string | null;
   email: string;
   bio: string;
@@ -24,6 +29,9 @@ type UserProfile = {
   savedEvents: string[];
   savedResources: string[];
   githubUsername?: string;
+  linkedinUrl?: string;
+  twitterUrl?: string;
+  photoURL?: string;
   points?: number;
   joinedProjects?: Array<{ projectId: string; repoFullName: string; }>;
 };
@@ -33,11 +41,13 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isEditDialogOpen, setEditDialogOpen] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     async function fetchProfile() {
       if (user && isFirebaseEnabled && db) {
+        setIsLoading(true);
         const docRef = doc(db, 'users', user.uid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
@@ -46,13 +56,11 @@ export default function ProfilePage() {
           console.log("No such document!");
         }
         setIsLoading(false);
-      } else {
-        setIsLoading(false);
+      } else if (!user) {
+         setIsLoading(false);
       }
     }
-    if (user) {
-      fetchProfile();
-    }
+    fetchProfile();
   }, [user, isFirebaseEnabled]);
 
   const handleSyncContributions = async () => {
@@ -68,13 +76,11 @@ export default function ProfilePage() {
     setIsSyncing(true);
     try {
       let totalMergedPRs = 0;
-      // Note: The GitHub Search API has a low rate limit for unauthenticated requests.
-      // For a production app, this would ideally be handled by a backend function.
       for (const proj of profile.joinedProjects) {
         const res = await fetch(`https://api.github.com/search/issues?q=repo:${proj.repoFullName}+is:pr+author:${profile.githubUsername}+is:merged`);
         if (!res.ok) {
           console.warn(`Failed to fetch PRs for ${proj.repoFullName}. Status: ${res.status}`);
-          continue; // Skip this repo on failure
+          continue; 
         }
         const data = await res.json();
         totalMergedPRs += data.total_count || 0;
@@ -86,7 +92,6 @@ export default function ProfilePage() {
         points: newPoints,
       });
 
-      // Update local profile state to reflect new points instantly
       setProfile(prevProfile => (prevProfile ? { ...prevProfile, points: newPoints } : null));
 
       toast({
@@ -105,6 +110,28 @@ export default function ProfilePage() {
     }
   };
 
+  const handleProfileUpdate = async (values: ProfileFormValues) => {
+    if (!user || !db) return;
+
+    const userDocRef = doc(db, 'users', user.uid);
+    try {
+        const updatedData = {
+            bio: values.bio,
+            skills: values.skills.split(',').map(s => s.trim()).filter(s => s),
+            linkedinUrl: values.linkedinUrl,
+            twitterUrl: values.twitterUrl,
+        };
+
+        await updateDoc(userDocRef, updatedData);
+
+        setProfile(prev => prev ? { ...prev, ...updatedData } : null);
+        toast({ title: 'Profile Updated!', description: 'Your changes have been saved.' });
+        setEditDialogOpen(false);
+    } catch (error) {
+        console.error('Error updating profile:', error);
+        toast({ title: 'Update Failed', description: 'Could not save your changes.', variant: 'destructive'});
+    }
+  };
 
   if (isAuthLoading || isLoading) {
     return (
@@ -131,7 +158,7 @@ export default function ProfilePage() {
   if (!user || !profile) {
     return (
         <div className="container mx-auto max-w-5xl flex items-center justify-center min-h-[60vh]">
-            <p>Could not load profile.</p>
+            <p>Could not load profile. You may need to log in.</p>
         </div>
     );
   }
@@ -164,11 +191,33 @@ export default function ProfilePage() {
                                 <a href={`https://github.com/${profile.githubUsername}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{profile.githubUsername}</a>
                             </div>
                         )}
+                        {profile.linkedinUrl && (
+                            <div className="flex items-center gap-2">
+                                <Linkedin className="size-4" />
+                                <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">LinkedIn</a>
+                            </div>
+                        )}
+                        {profile.twitterUrl && (
+                            <div className="flex items-center gap-2">
+                                <Twitter className="size-4" />
+                                <a href={profile.twitterUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">Twitter</a>
+                            </div>
+                        )}
                     </div>
                   </div>
-                  <Button variant="outline">
-                    <Edit className="mr-2 size-4" /> Edit Profile
-                  </Button>
+                   <Dialog open={isEditDialogOpen} onOpenChange={setEditDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline">
+                                <Edit className="mr-2 size-4" /> Edit Profile
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Edit Your Profile</DialogTitle>
+                            </DialogHeader>
+                            <EditProfileForm profile={profile} onSubmit={handleProfileUpdate} onCancel={() => setEditDialogOpen(false)} />
+                        </DialogContent>
+                    </Dialog>
               </div>
 
               <div className="flex items-center gap-4 mt-4">
@@ -264,3 +313,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
