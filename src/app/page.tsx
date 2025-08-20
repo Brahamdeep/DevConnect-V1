@@ -46,14 +46,14 @@ export default function Home() {
   return (
     <div className="flex flex-col items-center justify-center min-h-full p-4 md:p-8">
       <div className="text-center max-w-4xl mx-auto">
-        <h1 className="text-4xl md:text-6xl font-bold font-headline text-primary tracking-tighter">
+        <h1 className="text-4xl md:text-6xl font-bold font-headline text-primary tracking-tighter animate-fade-in [animation-delay:200ms]">
           Welcome to DevConnect
         </h1>
-        <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
+        <p className="mt-4 text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto animate-fade-in [animation-delay:400ms]">
           Your central platform to connect with tech-interested students,
           discover events, collaborate on projects, and grow your skills.
         </p>
-        <div className="mt-8 flex justify-center gap-4">
+        <div className="mt-8 flex justify-center gap-4 animate-fade-in [animation-delay:600ms]">
           <Button asChild size="lg">
             <Link href="/events">
               Get Started <ArrowRight className="ml-2 size-5" />
@@ -66,10 +66,11 @@ export default function Home() {
       </div>
 
       <div className="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-8 w-full max-w-6xl">
-        {features.map((feature) => (
+        {features.map((feature, i) => (
           <Card
             key={feature.title}
-            className="group transform transition-all duration-300 ease-in-out hover:-translate-y-2 hover:shadow-xl"
+            className="group transform transition-all duration-300 ease-in-out hover:-translate-y-2 hover:shadow-xl animate-fade-in"
+            style={{ animationDelay: `${800 + i * 150}ms` }}
           >
             <CardHeader className="flex flex-row items-center gap-4">
               <div className="bg-primary/10 p-3 rounded-lg">{feature.icon}</div>

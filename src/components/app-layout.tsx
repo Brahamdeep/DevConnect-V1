@@ -53,6 +53,8 @@ const navItems = [
   { href: '/resources', label: 'Resources', icon: Code },
 ];
 
+const protectedRoutes = ['/events', '/collaborate', '/ask', '/resources', '/profile'];
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, isLoading, isFirebaseEnabled } = useAuth();
@@ -71,12 +73,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isProtectedRoute = protectedRoutes.includes(pathname);
 
   useEffect(() => {
-    if (isFirebaseEnabled && !isLoading && !user && !isAuthPage) {
+    if (isFirebaseEnabled && !isLoading && !user && isProtectedRoute) {
       router.push('/login');
     }
-  }, [isFirebaseEnabled, isLoading, user, isAuthPage, router]);
+  }, [isFirebaseEnabled, isLoading, user, isProtectedRoute, router]);
 
   if (isAuthPage) {
      return (
@@ -91,14 +94,46 @@ export function AppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  // Show a full-page loader while auth state is loading or before redirecting.
-  if (isFirebaseEnabled && (isLoading || !user)) {
+  // Show a full-page loader while auth state is loading for protected routes.
+  if (isFirebaseEnabled && isLoading && isProtectedRoute) {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
             <Loader2 className="size-12 animate-spin text-primary" />
         </div>
     );
   }
+  
+  // Don't render the sidebar for unauthenticated users, show a simpler header
+  if (!user) {
+    return (
+        <div className="flex flex-col min-h-svh">
+             <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
+                <Link href="/" className="flex items-center gap-2">
+                    <DevConnectLogo className="size-8 text-primary" />
+                    <h2 className="text-xl font-bold font-headline">
+                    DevConnect
+                    </h2>
+                </Link>
+                <div className="flex items-center gap-4 ml-auto">
+                    {isFirebaseEnabled && (
+                        <Button asChild>
+                            <Link href="/login"><LogIn className="mr-2" /> Login</Link>
+                        </Button>
+                    )}
+                </div>
+            </header>
+             <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+                {!isFirebaseEnabled && (
+                    <div className="bg-destructive text-destructive-foreground p-3 text-center text-sm mb-4 rounded-md">
+                        Firebase is not configured. Please add your credentials to the <code>.env</code> file. Authentication and database features are disabled.
+                    </div>
+                )}
+                {children}
+            </main>
+        </div>
+    );
+  }
+
 
   return (
     <SidebarProvider>
