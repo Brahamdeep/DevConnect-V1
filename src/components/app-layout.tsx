@@ -46,14 +46,14 @@ import { Skeleton } from './ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
 const navItems = [
-  { href: '/', label: 'Home', icon: Home },
+  { href: '/dashboard', label: 'Home', icon: Home },
   { href: '/events', label: 'Events', icon: Calendar },
   { href: '/collaborate', label: 'Collaborate', icon: Users },
   { href: '/ask', label: 'Ask Gemini', icon: Lightbulb },
   { href: '/resources', label: 'Resources', icon: Code },
 ];
 
-const protectedRoutes = ['/events', '/collaborate', '/ask', '/resources', '/profile'];
+const protectedRoutes = ['/dashboard', '/events', '/collaborate', '/ask', '/resources', '/profile'];
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -66,7 +66,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     try {
       await signOut(auth);
       toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
-      router.push('/login');
+      router.push('/');
     } catch (error) {
       toast({ title: 'Logout Failed', description: 'Something went wrong.', variant: 'destructive' });
     }
@@ -74,6 +74,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
   const isProtectedRoute = protectedRoutes.includes(pathname);
+  const isLandingPage = pathname === '/';
 
   useEffect(() => {
     if (isFirebaseEnabled && !isLoading && !user && isProtectedRoute) {
@@ -104,7 +105,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
   
   // Don't render the sidebar for unauthenticated users, show a simpler header
-  if (!user) {
+  if (!user && isLandingPage) {
     return (
         <div className="flex flex-col min-h-svh">
              <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
@@ -122,7 +123,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     )}
                 </div>
             </header>
-             <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+             <main className="flex-1 overflow-y-auto">
                 {!isFirebaseEnabled && (
                     <div className="bg-destructive text-destructive-foreground p-3 text-center text-sm mb-4 rounded-md">
                         Firebase is not configured. Please add your credentials to the <code>.env</code> file. Authentication and database features are disabled.
@@ -139,7 +140,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader className='p-4'>
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex items-center gap-2">
             <DevConnectLogo className="size-8 text-primary" />
             <h2 className="text-xl font-bold font-headline group-data-[collapsible=icon]:hidden">
               DevConnect

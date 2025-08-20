@@ -15,30 +15,22 @@ const features = [
   {
     title: "Event Feed",
     description: "Discover workshops, hackathons, and speaker sessions.",
-    href: "/events",
     icon: <Calendar className="size-8 text-primary" />,
-    cta: "Explore Events",
   },
   {
     title: "Collaboration Board",
     description: "Find teammates and join exciting new projects.",
-    href: "/collaborate",
     icon: <Users className="size-8 text-primary" />,
-    cta: "Find Collaborators",
   },
   {
     title: "Ask Gemini",
     description: "Get instant answers to your development questions.",
-    href: "/ask",
     icon: <Lightbulb className="size-8 text-primary" />,
-    cta: "Ask a Question",
   },
   {
     title: "Resource Navigation",
     description: "AI-powered resource suggestions tailored to your interests.",
-    href: "/resources",
     icon: <Code className="size-8 text-primary" />,
-    cta: "Discover Resources",
   },
 ];
 
@@ -55,7 +47,7 @@ export default function Home() {
         </p>
         <div className="mt-8 flex justify-center gap-4 animate-fade-in [animation-delay:600ms]">
           <Button asChild size="lg">
-            <Link href="/events">
+            <Link href="/login">
               Get Started <ArrowRight className="ml-2 size-5" />
             </Link>
           </Button>
@@ -69,7 +61,7 @@ export default function Home() {
         {features.map((feature, i) => (
           <Card
             key={feature.title}
-            className="group transform transition-all duration-300 ease-in-out hover:-translate-y-2 hover:shadow-xl animate-fade-in"
+            className="transform transition-all duration-300 ease-in-out hover:-translate-y-2 hover:shadow-xl animate-fade-in"
             style={{ animationDelay: `${800 + i * 150}ms` }}
           >
             <CardHeader className="flex flex-row items-center gap-4">
@@ -81,14 +73,6 @@ export default function Home() {
                 <CardDescription>{feature.description}</CardDescription>
               </div>
             </CardHeader>
-            <CardContent>
-              <Button asChild variant="outline" className="w-full">
-                <Link href={feature.href}>
-                  {feature.cta}
-                  <ArrowRight className="ml-2 size-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </Button>
-            </CardContent>
           </Card>
         ))}
       </div>
