@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (user) {
-      router.push('/');
+      router.push('/dashboard');
     }
   }, [user, router]);
 
@@ -73,7 +73,7 @@ export default function LoginPage() {
       }
 
       toast({ title: 'Login Successful', description: 'Welcome back!' });
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       console.error(error);
       toast({

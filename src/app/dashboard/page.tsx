@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Calendar, Code, Lightbulb, Users } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
