@@ -15,6 +15,7 @@ import {
   GeminiIcon,
   ResourceFinderIcon,
 } from '@/components/icons';
+import PlexusBackground from '@/components/plexus-background';
 
 const features = [
   {
@@ -42,6 +43,7 @@ const features = [
 export default function Home() {
   return (
     <div className="relative isolate min-h-full overflow-hidden bg-background">
+      <PlexusBackground />
       <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:14px_24px]">
         <div className="absolute left-[50%] top-0 -z-10 h-32 w-full -translate-x-1/2 rounded-full bg-primary/20 blur-3xl sm:left-0 sm:h-full sm:w-1/4 sm:translate-x-0"></div>
         <div className="absolute right-0 top-0 -z-10 h-32 w-full translate-x-1/2 rounded-full bg-accent/20 blur-3xl sm:right-[5%] sm:h-full sm:w-1/4"></div>
